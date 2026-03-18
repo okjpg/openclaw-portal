@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClaw — Construa Seu AI COO</title>
+  <meta name="description" content="Portal do curso OpenClaw: Construa Seu AI COO. Aulas, prompts, templates e suporte.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Background orbs -->
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+  <div class="orb orb-3" aria-hidden="true"></div>
+
+  <!-- Sidebar (desktop) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon" id="sidebar-logo-icon"></div>
+        <div class="sidebar-logo-text">
+          <span class="sidebar-title" id="sidebar-title"></span>
+          <span class="sidebar-subtitle" id="sidebar-subtitle"></span>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav" aria-label="Menu principal"></nav>
+    <div class="sidebar-footer">
+      <a class="sidebar-footer-link" id="sidebar-whatsapp" target="_blank" rel="noopener noreferrer">
+        <span class="sidebar-footer-link-icon" id="sidebar-whatsapp-icon"></span>
+        <span>Grupo WhatsApp</span>
+      </a>
+      <span class="sidebar-footer-text">Pixel Educacao</span>
+    </div>
+  </aside>
+
+  <!-- Mobile header -->
+  <header class="mobile-header" id="mobile-header">
+    <button class="mobile-back-btn" id="mobile-back-btn" aria-label="Voltar"></button>
+    <div class="mobile-header-logo">
+      <div class="mobile-logo-icon" id="mobile-logo-icon"></div>
+      <span class="mobile-header-title" id="mobile-header-title"></span>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="content" id="content">
+    <div class="content-inner" id="content-inner"></div>
+  </main>
+
+  <!-- Bottom tabs (mobile) -->
+  <nav class="bottom-tabs" id="bottom-tabs" aria-label="Menu rapido"></nav>
+
+  <!-- More drawer (mobile) -->
+  <div class="more-overlay" id="more-overlay"></div>
+  <div class="more-drawer" id="more-drawer">
+    <div class="more-drawer-header">
+      <span class="more-drawer-title">Menu</span>
+      <button class="more-drawer-close" id="more-drawer-close" aria-label="Fechar menu"></button>
+    </div>
+    <nav class="more-drawer-nav" id="more-drawer-nav"></nav>
+  </div>
+
+  <!-- Crisp Chat -->
+  <script>
+    window.$crisp = [];
+    window.CRISP_WEBSITE_ID = "b746d326-e397-4953-9827-b3d94f9b5a72";
+    (function(){var d=document;var s=d.createElement("script");s.src="https://client.crisp.chat/l.js";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();
+    window.$crisp.push(["do", "chat:hide"]);
+    window.$crisp.push(["on", "chat:closed", function() {
+      window.$crisp.push(["do", "chat:hide"]);
+    }]);
+  </script>
+  <style>
+    /* Esconde o launcher flutuante do Crisp sempre */
+    .crisp-client .cc-tlyw .cc-kxkl,
+    .crisp-client .cc-tlyw .cc-nsge {
+      display: none !important;
+    }
+  </style>
+
+  <script src="icons.js"></script>
+  <script src="config.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
