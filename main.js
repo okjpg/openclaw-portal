@@ -1,23 +1,6 @@
 /* === PORTAL MAIN === */
 
 let activePanel = null;
-let moreDrawerOpen = false;
-
-/* --- Progress tracking --- */
-
-function getProgress() {
-  try { return JSON.parse(localStorage.getItem('openclaw_progress') || '{}'); } catch { return {}; }
-}
-
-function markSeen(moduleId) {
-  const p = getProgress();
-  p[moduleId] = true;
-  localStorage.setItem('openclaw_progress', JSON.stringify(p));
-}
-
-function isModuleSeen(moduleId) {
-  return !!getProgress()[moduleId];
-}
 
 /* --- Init --- */
 
@@ -25,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderSidebar();
   renderMobileHeader();
   renderBottomTabs();
-  renderMoreDrawer();
+  initSearch();
 
   // Hash routing
   const initialPanel = location.hash.slice(1) || CONFIG.defaultPanel;
@@ -100,13 +83,12 @@ function renderMobileHeader() {
   });
 }
 
-/* --- Bottom Tabs --- */
+/* --- Bottom Tabs (Expandable) --- */
 
 function renderBottomTabs() {
   const tabs = document.getElementById('bottom-tabs');
-  const mobileTabs = CONFIG.nav.filter(item => item.mobileTab);
 
-  mobileTabs.forEach(item => {
+  CONFIG.nav.forEach(item => {
     const btn = document.createElement('button');
     btn.className = 'tab-item';
     btn.dataset.id = item.id;
@@ -117,71 +99,11 @@ function renderBottomTabs() {
     btn.addEventListener('click', () => handleNavClick(item));
     tabs.appendChild(btn);
   });
-
-  // "Mais" tab
-  const moreBtn = document.createElement('button');
-  moreBtn.className = 'tab-item';
-  moreBtn.dataset.id = '__more';
-  moreBtn.innerHTML = `
-    <span class="tab-item-icon">${ICONS.more}</span>
-    <span class="tab-item-label">Mais</span>
-  `;
-  moreBtn.addEventListener('click', toggleMoreDrawer);
-  tabs.appendChild(moreBtn);
-}
-
-/* --- More Drawer --- */
-
-function renderMoreDrawer() {
-  const nav = document.getElementById('more-drawer-nav');
-  const closeBtn = document.getElementById('more-drawer-close');
-  const overlay = document.getElementById('more-overlay');
-
-  closeBtn.innerHTML = ICONS.close;
-
-  const nonTabItems = CONFIG.nav.filter(item => !item.mobileTab);
-  nonTabItems.forEach(item => {
-    const btn = document.createElement('button');
-    btn.className = 'more-drawer-item';
-    btn.dataset.id = item.id;
-    btn.innerHTML = `
-      <span class="more-drawer-item-icon">${ICONS[item.icon] || ''}</span>
-      <span>${item.label}</span>
-    `;
-    btn.addEventListener('click', () => {
-      closeMoreDrawer();
-      handleNavClick(item);
-    });
-    nav.appendChild(btn);
-  });
-
-  closeBtn.addEventListener('click', closeMoreDrawer);
-  overlay.addEventListener('click', closeMoreDrawer);
-}
-
-function toggleMoreDrawer() {
-  moreDrawerOpen ? closeMoreDrawer() : openMoreDrawer();
-}
-
-function openMoreDrawer() {
-  moreDrawerOpen = true;
-  document.getElementById('more-drawer').classList.add('open');
-  document.getElementById('more-overlay').classList.add('open');
-}
-
-function closeMoreDrawer() {
-  moreDrawerOpen = false;
-  document.getElementById('more-drawer').classList.remove('open');
-  document.getElementById('more-overlay').classList.remove('open');
 }
 
 /* --- Navigation --- */
 
 function handleNavClick(item) {
-  if (item.external) {
-    window.open(item.external, '_blank', 'noopener,noreferrer');
-    return;
-  }
   navigate(item.id);
 }
 
@@ -220,12 +142,8 @@ function updateActiveStates(panelId) {
   document.querySelectorAll('.sidebar-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.id === panelId);
   });
-  // Bottom tabs
+  // Bottom tabs (expandable)
   document.querySelectorAll('.tab-item').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.id === panelId);
-  });
-  // More drawer
-  document.querySelectorAll('.more-drawer-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.id === panelId);
   });
 }
@@ -251,6 +169,24 @@ function renderPanel(panelId) {
   }
 
   container.appendChild(panel);
+}
+
+/* --- Reactions (localStorage) --- */
+
+function getReactions() {
+  try { return JSON.parse(localStorage.getItem('openclaw_reactions') || '{}'); } catch { return {}; }
+}
+
+function toggleReaction(postIndex, type) {
+  const reactions = getReactions();
+  const key = `${postIndex}_${type}`;
+  reactions[key] = !reactions[key];
+  localStorage.setItem('openclaw_reactions', JSON.stringify(reactions));
+  return reactions[key];
+}
+
+function hasReaction(postIndex, type) {
+  return !!getReactions()[`${postIndex}_${type}`];
 }
 
 /* --- Home Panel (feed) --- */
@@ -281,62 +217,127 @@ function renderHome(panel) {
   `;
   panel.appendChild(banner);
 
-  // Quick stats
-  const stats = document.createElement('div');
-  stats.className = 'home-stats animate d2';
-  stats.innerHTML = `
-    <button class="home-stat" data-nav="materiais">
-      <span class="home-stat-value">${CONFIG.materiais.prompts.length}</span>
-      <span class="home-stat-label">Prompts</span>
-    </button>
-    <button class="home-stat" data-nav="materiais">
-      <span class="home-stat-value">${CONFIG.materiais.prd.length}</span>
-      <span class="home-stat-label">PRDs</span>
-    </button>
-  `;
-  stats.querySelectorAll('.home-stat[data-nav]').forEach(btn => {
-    btn.addEventListener('click', () => navigate(btn.dataset.nav));
-  });
-  panel.appendChild(stats);
-
   // Feed
-  const feedLabel = document.createElement('div');
-  feedLabel.className = 'section-label';
-  feedLabel.textContent = 'Atualizacoes';
-  panel.appendChild(feedLabel);
-
   const feedList = document.createElement('div');
   feedList.className = 'feed-list';
 
   CONFIG.feed.forEach((post, i) => {
-    const card = document.createElement(post.link ? 'a' : 'div');
+    const author = CONFIG.authors[post.authorId] || CONFIG.authors.pixel;
+    const avatarHtml = author.avatar
+      ? `<img class="feed-avatar" src="${author.avatar}" alt="${author.name}" loading="lazy">`
+      : `<div class="feed-avatar feed-avatar-fallback">${author.name.charAt(0)}</div>`;
+
+    const card = document.createElement('div');
     card.className = `feed-card animate d${Math.min(i + 2, 12)}`;
-    if (post.link) {
-      if (post.link.startsWith('#')) {
-        card.href = 'javascript:void(0)';
-        card.addEventListener('click', (e) => {
-          e.preventDefault();
-          navigate(post.link.slice(1));
-        });
-      } else {
-        card.href = post.link;
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer';
-      }
-    }
+
+    const liked = hasReaction(i, 'like');
+
     card.innerHTML = `
-      <div class="feed-card-header">
+      <div class="feed-card-author">
+        ${avatarHtml}
+        <div class="feed-card-author-info">
+          <span class="feed-author-name">${author.name}</span>
+          <span class="feed-author-meta">${author.role} · ${post.date}</span>
+        </div>
         <span class="feed-tag feed-tag-${post.tag}">${post.tag}</span>
-        <span class="feed-date">${post.date}</span>
       </div>
-      <div class="feed-title">${post.title}</div>
-      <div class="feed-body">${post.body}</div>
-      <div class="feed-author">${post.author}</div>
+      <div class="feed-card-content feed-card-clickable" data-post-index="${i}">
+        <div class="feed-title">${post.title}</div>
+        <div class="feed-body">${post.body}</div>
+        <span class="feed-read-more">Ler mais</span>
+      </div>
+      <div class="feed-card-actions">
+        <button class="feed-action feed-action-like${liked ? ' active' : ''}" data-post="${i}">
+          ${ICONS.heart}
+          <span>Curtir</span>
+        </button>
+      </div>
     `;
+
+    // Click content area → open lightbox
+    card.querySelector('.feed-card-clickable').addEventListener('click', () => {
+      openPost(i);
+    });
+
+    // Like button
+    const likeBtn = card.querySelector('.feed-action-like');
+    likeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isActive = toggleReaction(i, 'like');
+      likeBtn.classList.toggle('active', isActive);
+    });
+
     feedList.appendChild(card);
   });
 
   panel.appendChild(feedList);
+}
+
+/* --- Post Lightbox --- */
+
+function openPost(postIndex) {
+  const post = CONFIG.feed[postIndex];
+  if (!post) return;
+  const author = CONFIG.authors[post.authorId] || CONFIG.authors.pixel;
+  const avatarHtml = author.avatar
+    ? `<img class="feed-avatar" src="${author.avatar}" alt="${author.name}">`
+    : `<div class="feed-avatar feed-avatar-fallback">${author.name.charAt(0)}</div>`;
+
+  const liked = hasReaction(postIndex, 'like');
+
+  const lightbox = document.getElementById('post-lightbox');
+  lightbox.innerHTML = `
+    <button class="post-lightbox-close" id="post-lightbox-close">${ICONS.close}</button>
+    <div class="post-lightbox-author">
+      ${avatarHtml}
+      <div class="feed-card-author-info">
+        <span class="feed-author-name">${author.name}</span>
+        <span class="feed-author-meta">${author.role} · ${post.date}</span>
+      </div>
+      <span class="feed-tag feed-tag-${post.tag}">${post.tag}</span>
+    </div>
+    <div class="post-lightbox-body">
+      <div class="feed-title" style="font-size:1.0625rem;margin-bottom:10px">${post.title}</div>
+      <div class="feed-body" style="font-size:0.875rem;line-height:1.75">${post.body}</div>
+    </div>
+    <div class="feed-card-actions">
+      <button class="feed-action feed-action-like${liked ? ' active' : ''}" data-post="${postIndex}">
+        ${ICONS.heart}
+        <span>Curtir</span>
+      </button>
+    </div>
+  `;
+
+  // Like
+  const likeBtn = lightbox.querySelector('.feed-action-like');
+  likeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isActive = toggleReaction(postIndex, 'like');
+    likeBtn.classList.toggle('active', isActive);
+    // Sync card in feed behind
+    const feedBtn = document.querySelector(`.feed-card .feed-action-like[data-post="${postIndex}"]`);
+    if (feedBtn) feedBtn.classList.toggle('active', isActive);
+  });
+
+  // Close
+  lightbox.querySelector('#post-lightbox-close').addEventListener('click', closePost);
+
+  const overlay = document.getElementById('post-overlay');
+  overlay.classList.add('open');
+  lightbox.classList.add('open');
+  overlay.addEventListener('click', closePost, { once: true });
+}
+
+function closePost() {
+  const lightbox = document.getElementById('post-lightbox');
+  const overlay = document.getElementById('post-overlay');
+  lightbox.classList.add('closing');
+  overlay.classList.add('closing');
+  setTimeout(() => {
+    lightbox.classList.remove('open', 'closing');
+    overlay.classList.remove('open', 'closing');
+    lightbox.innerHTML = '';
+  }, 200);
 }
 
 /* --- Chat Panel (MVP) --- */
@@ -444,13 +445,71 @@ function renderSuporte(panel) {
   panel.innerHTML = `
     <div class="panel-header">
       <h1 class="panel-title">Suporte</h1>
-      <p class="panel-subtitle">Perguntas frequentes e canais de ajuda</p>
+      <p class="panel-subtitle">Base de conhecimento · ${CONFIG.suporte.faq.length} respostas</p>
     </div>
   `;
 
+  // Search bar
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'suporte-search animate d1';
+  searchWrap.innerHTML = `
+    <span class="suporte-search-icon">${ICONS.search}</span>
+    <input class="suporte-search-input" id="suporte-search" type="text" placeholder="Descreva seu problema..." autocomplete="off">
+  `;
+  panel.appendChild(searchWrap);
+
+  // Results container (hidden by default)
+  const resultsContainer = document.createElement('div');
+  resultsContainer.id = 'suporte-results';
+  resultsContainer.className = 'faq-list';
+  resultsContainer.style.display = 'none';
+  panel.appendChild(resultsContainer);
+
+  // Top FAQs
+  const topLabel = document.createElement('div');
+  topLabel.className = 'section-label animate d2';
+  topLabel.id = 'suporte-top-label';
+  topLabel.textContent = 'Duvidas mais comuns';
+  panel.appendChild(topLabel);
+
+  const topList = document.createElement('div');
+  topList.className = 'faq-list';
+  topList.id = 'suporte-top-list';
+
+  const topFaqs = CONFIG.suporte.faq.filter(f => f.top);
+  topFaqs.forEach((item, i) => {
+    topList.appendChild(createFaqItem(item, i + 2));
+  });
+  panel.appendChild(topList);
+
+  // Category filter
+  const catBar = document.createElement('div');
+  catBar.className = 'suporte-cats animate d3';
+  catBar.id = 'suporte-cats';
+  catBar.innerHTML = `<button class="suporte-cat active" data-cat="all">Todas</button>` +
+    CONFIG.suporte.categories.map(c => `<button class="suporte-cat" data-cat="${c.id}">${c.label}</button>`).join('');
+  panel.appendChild(catBar);
+
+  // Full FAQ list
+  const fullList = document.createElement('div');
+  fullList.className = 'faq-list';
+  fullList.id = 'suporte-full-list';
+  CONFIG.suporte.faq.forEach((item, i) => {
+    const el = createFaqItem(item, Math.min(i + 4, 12));
+    el.dataset.cat = item.cat;
+    fullList.appendChild(el);
+  });
+  panel.appendChild(fullList);
+
+  // Channels
+  const chLabel = document.createElement('div');
+  chLabel.className = 'section-label';
+  chLabel.textContent = 'Canais de ajuda';
+  panel.appendChild(chLabel);
+
   // Chat button (opens Crisp)
   const chatBtn = document.createElement('button');
-  chatBtn.className = 'crisp-open-btn animate d1';
+  chatBtn.className = 'crisp-open-btn';
   chatBtn.innerHTML = `
     <span class="crisp-open-btn-icon">${ICONS.message}</span>
     <span class="crisp-open-btn-text">
@@ -462,38 +521,82 @@ function renderSuporte(panel) {
   chatBtn.addEventListener('click', openCrisp);
   panel.appendChild(chatBtn);
 
-  // FAQ
-  const faqLabel = document.createElement('div');
-  faqLabel.className = 'section-label';
-  faqLabel.textContent = 'Perguntas frequentes';
-  panel.appendChild(faqLabel);
-
-  const faqList = document.createElement('div');
-  faqList.className = 'faq-list';
-
-  CONFIG.suporte.faq.forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'faq-item';
-    div.innerHTML = `
-      <div class="faq-question">${item.q}</div>
-      <div class="faq-answer">${item.a}</div>
-    `;
-    faqList.appendChild(div);
-  });
-  panel.appendChild(faqList);
-
-  // Other channels
-  const chLabel = document.createElement('div');
-  chLabel.className = 'section-label';
-  chLabel.textContent = 'Outros canais';
-  panel.appendChild(chLabel);
-
   const chList = document.createElement('div');
   chList.className = 'link-list';
   CONFIG.suporte.channels.forEach((ch, i) => {
     chList.appendChild(createLinkRow({ title: ch.title, subtitle: ch.subtitle, url: ch.url, icon: ch.icon, delay: i + 1 }));
   });
   panel.appendChild(chList);
+
+  // Search handler
+  const searchInput = panel.querySelector('#suporte-search');
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    const results = panel.querySelector('#suporte-results');
+    const topLbl = panel.querySelector('#suporte-top-label');
+    const topLst = panel.querySelector('#suporte-top-list');
+    const cats = panel.querySelector('#suporte-cats');
+    const full = panel.querySelector('#suporte-full-list');
+
+    if (!q) {
+      results.style.display = 'none';
+      topLbl.style.display = '';
+      topLst.style.display = '';
+      cats.style.display = '';
+      full.style.display = '';
+      return;
+    }
+
+    // Hide default sections, show results
+    topLbl.style.display = 'none';
+    topLst.style.display = 'none';
+    cats.style.display = 'none';
+    full.style.display = 'none';
+    results.style.display = '';
+
+    const expanded = expandQuery(q);
+    const matches = CONFIG.suporte.faq.filter(item => {
+      const haystack = `${item.q} ${item.a}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      for (const term of expanded) {
+        if (haystack.includes(term)) return true;
+      }
+      return false;
+    });
+
+    results.innerHTML = '';
+    if (matches.length === 0) {
+      results.innerHTML = '<div class="search-empty">Nenhum resultado. Tente outros termos ou fale com o suporte.</div>';
+    } else {
+      matches.forEach((item, i) => results.appendChild(createFaqItem(item, i + 1)));
+    }
+  });
+
+  // Category filter handler
+  catBar.querySelectorAll('.suporte-cat').forEach(btn => {
+    btn.addEventListener('click', () => {
+      catBar.querySelectorAll('.suporte-cat').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const cat = btn.dataset.cat;
+      fullList.querySelectorAll('.faq-item').forEach(el => {
+        el.style.display = (cat === 'all' || el.dataset.cat === cat) ? '' : 'none';
+      });
+    });
+  });
+}
+
+function createFaqItem(item, delay) {
+  const div = document.createElement('div');
+  div.className = `faq-item animate d${Math.min(delay, 12)}`;
+  const catLabel = CONFIG.suporte.categories.find(c => c.id === item.cat);
+  div.innerHTML = `
+    <div class="faq-item-header">
+      <div class="faq-question">${item.q}</div>
+      ${catLabel ? `<span class="faq-cat">${catLabel.label}</span>` : ''}
+    </div>
+    <div class="faq-answer">${item.a}</div>
+  `;
+  div.addEventListener('click', () => div.classList.toggle('open'));
+  return div;
 }
 
 /* --- Cases Panel --- */
@@ -610,4 +713,279 @@ function createLinkRow(opts) {
     <div class="link-arrow">${ICONS.chevron}</div>
   `;
   return a;
+}
+
+/* === SEMANTIC SEARCH === */
+
+const SEMANTIC_MAP = {
+  // Sinônimos e termos relacionados em PT-BR para SaaS/curso
+  'agente': ['agent', 'ai', 'ia', 'coo', 'assistente', 'bot', 'automacao'],
+  'setup': ['instalacao', 'configuracao', 'config', 'instalar', 'configurar', 'inicio', 'comecar'],
+  'memoria': ['memory', 'contexto', 'lembrar', 'historico', 'compactacao', 'token'],
+  'seguranca': ['security', 'protecao', 'blindar', 'hardening', 'senha', 'ssh'],
+  'identidade': ['personalidade', 'soul', 'persona', 'tom', 'voz', 'onboarding'],
+  'integracao': ['integracoes', 'cron', 'webhook', 'api', 'conectar', 'mcp'],
+  'skill': ['skills', 'superpoder', 'comando', 'habilidade', 'plugin'],
+  'proatividade': ['heartbeat', 'automacao', 'automatico', 'cron', 'agenda'],
+  'multi': ['multiagente', 'multi-agente', 'agentes', 'orquestracao', 'time', 'equipe'],
+  'immune': ['resiliencia', 'erro', 'falha', 'recuperacao', 'doctor', 'fix'],
+  'prompt': ['prompts', 'template', 'modelo', 'instrucao', 'comando'],
+  'material': ['materiais', 'arquivo', 'drive', 'download', 'prd', 'documento'],
+  'aula': ['aulas', 'modulo', 'curso', 'video', 'conteudo', 'aprender'],
+  'suporte': ['ajuda', 'help', 'problema', 'erro', 'bug', 'nao funciona', 'quebrou'],
+  'token': ['overflow', 'limite', 'contexto', 'compactacao', 'custo'],
+  'gateway': ['servidor', 'vps', 'ssh', 'hospedagem', 'deploy', 'hostinger'],
+  'imersao': ['ao vivo', 'live', 'evento', 'workshop', 'pratica'],
+};
+
+function buildSearchIndex() {
+  const items = [];
+
+  // Feed posts
+  CONFIG.feed.forEach(post => {
+    const author = CONFIG.authors[post.authorId];
+    items.push({
+      type: 'feed',
+      title: post.title,
+      text: `${post.title} ${post.body}`,
+      section: 'home',
+      icon: 'home',
+    });
+  });
+
+  // FAQ
+  CONFIG.suporte.faq.forEach(faq => {
+    items.push({
+      type: 'faq',
+      title: faq.q,
+      text: `${faq.q} ${faq.a}`,
+      subtitle: faq.a,
+      section: 'suporte',
+      icon: 'headset',
+    });
+  });
+
+  // Materiais - Drive
+  CONFIG.materiais.drive.forEach(item => {
+    items.push({
+      type: 'material',
+      title: item.title,
+      text: `${item.title} ${item.subtitle}`,
+      subtitle: item.subtitle,
+      section: 'materiais',
+      icon: 'folder',
+    });
+  });
+
+  // Materiais - Prompts
+  CONFIG.materiais.prompts.forEach(item => {
+    items.push({
+      type: 'prompt',
+      title: item.title,
+      text: `${item.title} ${item.subtitle}`,
+      subtitle: item.subtitle,
+      section: 'materiais',
+      icon: 'terminal',
+    });
+  });
+
+  // Materiais - PRD
+  CONFIG.materiais.prd.forEach(item => {
+    items.push({
+      type: 'prd',
+      title: item.title,
+      text: `${item.title} ${item.subtitle}`,
+      subtitle: item.subtitle,
+      section: 'materiais',
+      icon: 'file',
+    });
+  });
+
+  // Materiais - Skills
+  CONFIG.materiais.skills.forEach(cat => {
+    cat.items.forEach(item => {
+      items.push({
+        type: 'skill',
+        title: item.title,
+        text: `${item.title} ${item.subtitle} ${cat.category}`,
+        subtitle: `${cat.category} · ${item.subtitle}`,
+        section: 'materiais',
+        icon: 'code',
+      });
+    });
+  });
+
+  // Nav sections
+  CONFIG.nav.forEach(item => {
+    items.push({
+      type: 'nav',
+      title: item.label,
+      text: item.label,
+      section: item.id,
+      icon: item.icon,
+    });
+  });
+
+  return items;
+}
+
+function expandQuery(query) {
+  const lower = query.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const terms = new Set(lower.split(/\s+/).filter(Boolean));
+
+  // Add semantic expansions
+  for (const term of [...terms]) {
+    for (const [key, synonyms] of Object.entries(SEMANTIC_MAP)) {
+      const allTerms = [key, ...synonyms];
+      if (allTerms.some(s => s.includes(term) || term.includes(s))) {
+        allTerms.forEach(s => terms.add(s));
+      }
+    }
+  }
+
+  return terms;
+}
+
+function searchItems(query, index) {
+  if (!query.trim()) return [];
+  const expanded = expandQuery(query);
+
+  return index
+    .map(item => {
+      const haystack = item.text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      let score = 0;
+      for (const term of expanded) {
+        if (haystack.includes(term)) score++;
+      }
+      return { ...item, score };
+    })
+    .filter(r => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8);
+}
+
+function getRelatedTags(query) {
+  const expanded = expandQuery(query);
+  const tags = new Set();
+  const lower = query.toLowerCase();
+
+  for (const term of expanded) {
+    if (term !== lower && term.length > 2) tags.add(term);
+  }
+
+  return [...tags].slice(0, 6);
+}
+
+/* --- Search UI --- */
+
+let searchIndex = null;
+
+function initSearch() {
+  searchIndex = buildSearchIndex();
+
+  const overlay = document.getElementById('search-overlay');
+  const modal = document.getElementById('search-modal');
+  const input = document.getElementById('search-input');
+  const inputIcon = document.getElementById('search-input-icon');
+  const sidebarBtn = document.getElementById('sidebar-search');
+  const sidebarIcon = document.getElementById('sidebar-search-icon');
+  const mobileBtn = document.getElementById('search-trigger-mobile');
+
+  inputIcon.innerHTML = ICONS.search;
+  sidebarIcon.innerHTML = ICONS.search;
+  mobileBtn.innerHTML = ICONS.search;
+
+  sidebarBtn.addEventListener('click', openSearch);
+  mobileBtn.addEventListener('click', openSearch);
+  overlay.addEventListener('click', closeSearch);
+
+  input.addEventListener('input', () => {
+    const q = input.value;
+    renderSearchResults(q);
+    renderSearchTags(q);
+  });
+
+  // Cmd+K / Ctrl+K
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault();
+      modal.classList.contains('open') ? closeSearch() : openSearch();
+    }
+    if (e.key === 'Escape' && modal.classList.contains('open')) {
+      closeSearch();
+    }
+  });
+}
+
+function openSearch() {
+  document.getElementById('search-modal').classList.add('open');
+  document.getElementById('search-overlay').classList.add('open');
+  const input = document.getElementById('search-input');
+  input.value = '';
+  input.focus();
+  renderSearchResults('');
+  renderSearchTags('');
+}
+
+function closeSearch() {
+  document.getElementById('search-modal').classList.remove('open');
+  document.getElementById('search-overlay').classList.remove('open');
+}
+
+function renderSearchResults(query) {
+  const container = document.getElementById('search-results');
+  if (!query.trim()) {
+    container.innerHTML = '<div class="search-empty">Digite para buscar em todo o portal</div>';
+    return;
+  }
+
+  const results = searchItems(query, searchIndex);
+  if (results.length === 0) {
+    container.innerHTML = '<div class="search-empty">Nenhum resultado encontrado</div>';
+    return;
+  }
+
+  container.innerHTML = '';
+  results.forEach(item => {
+    const row = document.createElement('button');
+    row.className = 'search-result';
+    row.innerHTML = `
+      <span class="search-result-icon">${ICONS[item.icon] || ''}</span>
+      <div class="search-result-content">
+        <span class="search-result-title">${item.title}</span>
+        ${item.subtitle ? `<span class="search-result-sub">${item.subtitle}</span>` : ''}
+      </div>
+      <span class="search-result-section">${item.section}</span>
+    `;
+    row.addEventListener('click', () => {
+      closeSearch();
+      navigate(item.section);
+    });
+    container.appendChild(row);
+  });
+}
+
+function renderSearchTags(query) {
+  const container = document.getElementById('search-tags');
+  if (!query.trim()) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const tags = getRelatedTags(query);
+  if (tags.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  container.innerHTML = `<span class="search-tags-label">Relacionados:</span>` +
+    tags.map(t => `<button class="search-tag">${t}</button>`).join('');
+
+  container.querySelectorAll('.search-tag').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById('search-input');
+      input.value = btn.textContent;
+      input.dispatchEvent(new Event('input'));
+    });
+  });
 }

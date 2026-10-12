@@ -29,6 +29,11 @@
         </div>
       </div>
     </div>
+    <button class="sidebar-search" id="sidebar-search" aria-label="Buscar">
+      <span class="sidebar-search-icon" id="sidebar-search-icon"></span>
+      <span>Buscar...</span>
+      <kbd class="sidebar-search-kbd">⌘K</kbd>
+    </button>
     <nav class="sidebar-nav" id="sidebar-nav" aria-label="Menu principal"></nav>
     <div class="sidebar-footer">
       <a class="sidebar-footer-link" id="sidebar-whatsapp" target="_blank" rel="noopener noreferrer">
@@ -46,7 +51,24 @@
       <div class="mobile-logo-icon" id="mobile-logo-icon"></div>
       <span class="mobile-header-title" id="mobile-header-title"></span>
     </div>
+    <button class="search-trigger" id="search-trigger-mobile" aria-label="Buscar"></button>
   </header>
+
+  <!-- Post lightbox -->
+  <div class="post-overlay" id="post-overlay"></div>
+  <div class="post-lightbox" id="post-lightbox"></div>
+
+  <!-- Search modal -->
+  <div class="search-overlay" id="search-overlay"></div>
+  <div class="search-modal" id="search-modal">
+    <div class="search-input-wrap">
+      <span class="search-input-icon" id="search-input-icon"></span>
+      <input class="search-input" id="search-input" type="text" placeholder="Buscar no portal..." autocomplete="off">
+      <kbd class="search-kbd">ESC</kbd>
+    </div>
+    <div class="search-tags" id="search-tags"></div>
+    <div class="search-results" id="search-results"></div>
+  </div>
 
   <!-- Main content -->
   <main class="content" id="content">
@@ -55,16 +77,6 @@
 
   <!-- Bottom tabs (mobile) -->
   <nav class="bottom-tabs" id="bottom-tabs" aria-label="Menu rapido"></nav>
-
-  <!-- More drawer (mobile) -->
-  <div class="more-overlay" id="more-overlay"></div>
-  <div class="more-drawer" id="more-drawer">
-    <div class="more-drawer-header">
-      <span class="more-drawer-title">Menu</span>
-      <button class="more-drawer-close" id="more-drawer-close" aria-label="Fechar menu"></button>
-    </div>
-    <nav class="more-drawer-nav" id="more-drawer-nav"></nav>
-  </div>
 
   <!-- Crisp Chat -->
   <script>
